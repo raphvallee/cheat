@@ -26,6 +26,7 @@
     "MouseHandlerMixin",
     "ParticleEngineMixin",
     "PlayerMixin",
+    "ProjectileUtilMixin",
     "ScreenEffectRendererMixin",
     "SectionCompilerMixin",
     "WeatherEffectRendererMixin"

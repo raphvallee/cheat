@@ -2,13 +2,19 @@ package dev.cheat.client.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import dev.cheat.client.Client;
 import dev.cheat.client.event.events.MotionEvent;
 import dev.cheat.client.event.events.MoveInputEvent;
+import dev.cheat.client.event.events.HitboxEvent;
 import dev.cheat.client.event.events.PlayerTickEvent;
+import dev.cheat.client.event.events.PortalScreenEvent;
 import dev.cheat.client.event.events.PushEvent;
 import dev.cheat.client.event.events.SprintEvent;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.phys.AABB;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -138,5 +144,26 @@ public abstract class LocalPlayerMixin {
     @Inject(method = "moveTowardsClosestSpace", at = @At("HEAD"), cancellable = true)
     private void cheat$onBlockPush(double x, double z, CallbackInfo ci) {
         if (Client.isReady() && Client.events().post(new PushEvent(PushEvent.Source.BLOCK)).isCancelled()) ci.cancel();
+    }
+
+    // ---------------------------------------------------------------- targeting (HitboxEvent)
+
+    /**
+     * The area searched for entities around the view ray; grown so that bigger {@link HitboxEvent} margins are found.
+     */
+    @WrapOperation(method = "pick", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/phys/AABB;inflate(DDD)Lnet/minecraft/world/phys/AABB;"))
+    private static AABB cheat$growPickSearch(AABB box, double x, double y, double z, Operation<AABB> original) {
+        double extra = Client.hasListeners(HitboxEvent.class) ? HitboxEvent.MAX_SEARCH_MARGIN - 1.0 : 0.0;
+        return original.call(box, x + extra, y + extra, z + extra);
+    }
+
+    // ---------------------------------------------------------------- portals (PortalScreenEvent)
+
+    @ModifyExpressionValue(method = "handlePortalTransitionEffect", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/gui/screens/Screen;isAllowedInPortal()Z"))
+    private boolean cheat$onPortalScreen(boolean allowed) {
+        if (!Client.isReady()) return allowed;
+        return Client.events().post(new PortalScreenEvent(Minecraft.getInstance().gui.screen(), allowed)).isAllowed();
     }
 }
