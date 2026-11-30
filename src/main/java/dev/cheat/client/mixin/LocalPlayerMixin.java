@@ -6,7 +6,6 @@ import dev.cheat.client.Client;
 import dev.cheat.client.event.events.MotionEvent;
 import dev.cheat.client.event.events.MoveInputEvent;
 import dev.cheat.client.event.events.PlayerTickEvent;
-import dev.cheat.client.event.events.PreTravelEvent;
 import dev.cheat.client.event.events.SprintEvent;
 import net.minecraft.client.player.LocalPlayer;
 import org.spongepowered.asm.mixin.Mixin;
@@ -81,12 +80,6 @@ public abstract class LocalPlayerMixin {
         }
         Client.events().post(new MotionEvent(MotionEvent.State.POST,
                 player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot(), player.onGround()));
-    }
-
-    @Inject(method = "aiStep", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/player/AbstractClientPlayer;aiStep()V"))
-    private void cheat$onPreTravel(CallbackInfo ci) {
-        if (Client.isReady()) Client.events().post(new PreTravelEvent(cheat$self()));
     }
 
     // ---------------------------------------------------------------- sprint (SprintEvent)

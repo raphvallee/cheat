@@ -2,14 +2,14 @@ package dev.cheat.client.module.impl.movement;
 
 import dev.cheat.client.event.Subscribe;
 import dev.cheat.client.event.events.PlayerTickEvent;
-import dev.cheat.client.event.events.PreTravelEvent;
+import dev.cheat.client.event.events.SprintEvent;
 import dev.cheat.client.module.Category;
 import dev.cheat.client.module.Module;
 import dev.cheat.client.module.setting.BooleanSetting;
-import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.phys.Vec2;
 
 /**
- * Example: simplest possible module, reacting to {@link PlayerTickEvent}.
+ * Example: holds a key with {@link PlayerTickEvent} and changes a vanilla decision with {@link SprintEvent}.
  */
 public final class Sprint extends Module {
     private final BooleanSetting omniSprint = bool("Omni Sprint", false);
@@ -21,18 +21,19 @@ public final class Sprint extends Module {
 
     @Subscribe
     private void onPlayerTick(PlayerTickEvent event) {
-        if (!omniSprint.get()) {
-            mc.options.keySprint.setDown(true);
-        }
+        mc.options.keySprint.setDown(true);
     }
 
+    /**
+     * Omni Sprint: also sprint backwards (and sideways with Side Sprint). Food, item use, sneaking and the other
+     * vanilla conditions still apply.
+     */
     @Subscribe
-    private void onPreTravel(PreTravelEvent event) {
-        LocalPlayer p = event.getPlayer();
-        if (omniSprint.get() && p.input.getMoveVector().lengthSquared() > 0 && p.getFoodData().getFoodLevel() > 6 && !p.isShiftKeyDown()) {
-            if (!sideSprint.get() && p.input.getMoveVector().x != 0) return;
-            p.setSprinting(true);
-        }
+    private void onSprint(SprintEvent event) {
+        if (!omniSprint.get()) return;
+        Vec2 move = event.getPlayer().input.getMoveVector();
+        boolean allowed = event.isMoving() && (sideSprint.get() || move.x == 0);
+        event.setResult(event.resultWithDirection(event.isMovingForward() || allowed));
     }
 
     @Override
