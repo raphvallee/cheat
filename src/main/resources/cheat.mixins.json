@@ -7,8 +7,11 @@
     "ChatScreenMixin",
     "ClientPacketListenerMixin",
     "ConnectionMixin",
+    "EntityMixin",
     "HudMixin",
     "KeyboardHandlerMixin",
+    "LivingEntityMixin",
+    "LocalPlayerAccessor",
     "LocalPlayerMixin",
     "MinecraftMixin",
     "MouseHandlerMixin"

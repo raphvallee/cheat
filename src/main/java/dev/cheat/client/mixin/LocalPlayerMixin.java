@@ -1,11 +1,16 @@
 package dev.cheat.client.mixin;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import dev.cheat.client.Client;
 import dev.cheat.client.event.events.MotionEvent;
+import dev.cheat.client.event.events.MoveInputEvent;
 import dev.cheat.client.event.events.PlayerTickEvent;
 import dev.cheat.client.event.events.PreTravelEvent;
+import dev.cheat.client.event.events.SprintEvent;
 import net.minecraft.client.player.LocalPlayer;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -24,6 +29,9 @@ public abstract class LocalPlayerMixin {
     private float cheat$realPitch;
     @Unique
     private boolean cheat$realOnGround;
+
+    @Shadow
+    protected abstract boolean isControlledCamera();
 
     @Unique
     private LocalPlayer cheat$self() {
@@ -79,5 +87,55 @@ public abstract class LocalPlayerMixin {
             target = "Lnet/minecraft/client/player/AbstractClientPlayer;aiStep()V"))
     private void cheat$onPreTravel(CallbackInfo ci) {
         if (Client.isReady()) Client.events().post(new PreTravelEvent(cheat$self()));
+    }
+
+    // ---------------------------------------------------------------- sprint (SprintEvent)
+
+    /*
+     * The sprint checks are evaluated as if the player moved forward. The direction condition is put back in
+     * SprintEvent, so modules can replace it while every other vanilla condition still applies.
+     */
+    @ModifyExpressionValue(method = "canStartSprinting", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/player/ClientInput;hasForwardImpulse()Z"))
+    private boolean cheat$startIgnoringDirection(boolean forward) {
+        return true;
+    }
+
+    @ModifyExpressionValue(method = "shouldStopRunSprinting", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/player/ClientInput;hasForwardImpulse()Z"))
+    private boolean cheat$stopIgnoringDirection(boolean forward) {
+        return true;
+    }
+
+    @ModifyReturnValue(method = "canStartSprinting", at = @At("RETURN"))
+    private boolean cheat$onSprintStart(boolean otherConditions) {
+        return cheat$sprint(SprintEvent.Type.START, otherConditions);
+    }
+
+    @ModifyReturnValue(method = "shouldStopRunSprinting", at = @At("RETURN"))
+    private boolean cheat$onSprintStop(boolean otherConditions) {
+        return cheat$sprint(SprintEvent.Type.STOP, otherConditions);
+    }
+
+    @Unique
+    private boolean cheat$sprint(SprintEvent.Type type, boolean otherConditions) {
+        // The event starts with vanilla's answer, so the result is unchanged while the client is not ready.
+        SprintEvent event = new SprintEvent(type, cheat$self(), otherConditions);
+        if (Client.isReady()) Client.events().post(event);
+        return event.getResult();
+    }
+
+    // ---------------------------------------------------------------- movement input (MoveInputEvent)
+
+    @Inject(method = "applyInput", at = @At("RETURN"))
+    private void cheat$onMoveInput(CallbackInfo ci) {
+        if (!Client.isReady() || !isControlledCamera()) return;
+        LocalPlayer player = cheat$self();
+        MoveInputEvent event = Client.events().post(new MoveInputEvent(player, player.input.getMoveVector(),
+                player.isUsingItem() && !player.isPassenger(), player.isMovingSlowly(),
+                player.xxa, player.zza, player.input.keyPresses.jump()));
+        player.xxa = event.getStrafe();
+        player.zza = event.getForward();
+        player.setJumping(event.isJumping());
     }
 }
