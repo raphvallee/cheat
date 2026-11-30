@@ -4,10 +4,12 @@
   "package": "dev.cheat.client.mixin",
   "compatibilityLevel": "JAVA_25",
   "client": [
+    "CameraMixin",
     "ChatScreenMixin",
     "ClientPacketListenerMixin",
     "ConnectionMixin",
     "EntityMixin",
+    "GameRendererMixin",
     "HudMixin",
     "KeyboardHandlerMixin",
     "LivingEntityMixin",
