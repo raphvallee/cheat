@@ -1,16 +1,46 @@
 package dev.cheat.client.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.sugar.Local;
+import com.llamalad7.mixinextras.sugar.Share;
+import com.llamalad7.mixinextras.sugar.ref.LocalBooleanRef;
 import dev.cheat.client.Client;
+import dev.cheat.client.event.events.BlockPhysicsEvent;
+import dev.cheat.client.event.events.FluidTravelEvent;
+import dev.cheat.client.event.events.JumpEvent;
+import dev.cheat.client.event.events.JumpGroundEvent;
 import dev.cheat.client.event.events.MoveYawEvent;
+import dev.cheat.client.event.events.StepHeightEvent;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.material.FluidState;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+/**
+ * Movement physics of living entities. Every method here also runs for other entities, and on the integrated server
+ * thread in singleplayer: only the local player fires events.
+ */
 @Mixin(LivingEntity.class)
 public abstract class LivingEntityMixin {
+    /**
+     * This entity if it is the local player, otherwise {@code null}.
+     */
+    @Unique
+    private LocalPlayer cheat$localPlayer() {
+        return Client.isReady() && (Object) this instanceof LocalPlayer player
+                && player == Minecraft.getInstance().player ? player : null;
+    }
+
     /**
      * The yaw of the sprint-jump boost in {@code jumpFromGround} (only read while sprinting). Only the local
      * player fires {@link MoveYawEvent}.
@@ -18,9 +48,72 @@ public abstract class LivingEntityMixin {
     @ModifyExpressionValue(method = "jumpFromGround", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/world/entity/LivingEntity;getYRot()F"))
     private float cheat$jumpYaw(float yaw) {
-        if (Client.isReady() && (Object) this instanceof LocalPlayer player && player == Minecraft.getInstance().player) {
-            return Client.events().post(new MoveYawEvent(MoveYawEvent.Kind.JUMP, player, yaw)).getYaw();
+        LocalPlayer player = cheat$localPlayer();
+        return player == null ? yaw : Client.events().post(new MoveYawEvent(MoveYawEvent.Kind.JUMP, player, yaw)).getYaw();
+    }
+
+    // ---------------------------------------------------------------- jumping (JumpEvent, JumpGroundEvent)
+
+    /**
+     * Vanilla skips the jump when the power is 1e-5 or less, so a cancelled jump returns 0.
+     */
+    @ModifyExpressionValue(method = "jumpFromGround", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/entity/LivingEntity;getJumpPower()F"))
+    private float cheat$onJump(float power, @Share("jumped") LocalBooleanRef jumped) {
+        LocalPlayer player = cheat$localPlayer();
+        if (player == null) return power;
+        JumpEvent event = Client.events().post(new JumpEvent(JumpEvent.State.PRE, player, power));
+        float result = event.isCancelled() ? 0.0F : event.getPower();
+        jumped.set(result > 1.0E-5F);
+        return result;
+    }
+
+    @Inject(method = "jumpFromGround", at = @At("RETURN"))
+    private void cheat$afterJump(CallbackInfo ci, @Share("jumped") LocalBooleanRef jumped) {
+        LocalPlayer player = cheat$localPlayer();
+        if (player != null && jumped.get()) {
+            Client.events().post(new JumpEvent(JumpEvent.State.POST, player, (float) player.getDeltaMovement().y));
         }
-        return yaw;
+    }
+
+    /**
+     * The third {@code onGround()} of {@code aiStep} is the ground part of the jump check
+     * {@code (onGround() || in shallow water) && noJumpDelay == 0}; the first two belong to the water and lava
+     * branches.
+     */
+    @ModifyExpressionValue(method = "aiStep", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/entity/LivingEntity;onGround()Z", ordinal = 2))
+    private boolean cheat$onJumpGround(boolean onGround) {
+        LocalPlayer player = cheat$localPlayer();
+        return player == null ? onGround : Client.events().post(new JumpGroundEvent(player, onGround)).isOnGround();
+    }
+
+    // ---------------------------------------------------------------- block physics (BlockPhysicsEvent, FluidTravelEvent)
+
+    @WrapOperation(method = "travelInAir", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/level/block/Block;getFriction()F"))
+    private float cheat$onFriction(Block block, Operation<Float> original, @Local BlockPos below) {
+        float friction = original.call(block);
+        LocalPlayer player = cheat$localPlayer();
+        if (player == null) return friction;
+        return (float) Client.events().post(new BlockPhysicsEvent(BlockPhysicsEvent.Kind.FRICTION, player,
+                player.level().getBlockState(below), friction)).getValue();
+    }
+
+    @WrapOperation(method = "travel", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/entity/LivingEntity;shouldTravelInFluid(Lnet/minecraft/world/level/material/FluidState;)Z"))
+    private boolean cheat$onFluidTravel(LivingEntity self, FluidState fluid, Operation<Boolean> original) {
+        boolean inFluid = original.call(self, fluid);
+        LocalPlayer player = cheat$localPlayer();
+        if (player == null) return inFluid;
+        return Client.events().post(new FluidTravelEvent(player, fluid, inFluid)).isFluidTravel();
+    }
+
+    // ---------------------------------------------------------------- stepping (StepHeightEvent)
+
+    @ModifyReturnValue(method = "maxUpStep", at = @At("RETURN"))
+    private float cheat$onStepHeight(float height) {
+        LocalPlayer player = cheat$localPlayer();
+        return player == null ? height : Client.events().post(new StepHeightEvent(player, height)).getHeight();
     }
 }

@@ -10,6 +10,7 @@ import com.llamalad7.mixinextras.sugar.ref.LocalBooleanRef;
 import com.llamalad7.mixinextras.sugar.ref.LocalRef;
 import dev.cheat.client.Client;
 import dev.cheat.client.event.events.AttackSlowdownEvent;
+import dev.cheat.client.event.events.BlockPhysicsEvent;
 import dev.cheat.client.event.events.BreakSpeedEvent;
 import dev.cheat.client.event.events.EdgeBackOffEvent;
 import dev.cheat.client.event.events.ReachEvent;
@@ -61,6 +62,16 @@ public abstract class PlayerMixin {
     private void cheat$onAttackStopSprint(Player self, boolean sprinting, Operation<Void> original,
                                           @Share("attackSlowdown") LocalRef<AttackSlowdownEvent> shared) {
         if (shared.get() == null || shared.get().isStopSprint()) original.call(self, sprinting);
+    }
+
+    // ---------------------------------------------------------------- block speed factor (BlockPhysicsEvent)
+
+    @ModifyReturnValue(method = "getBlockSpeedFactor", at = @At("RETURN"))
+    private float cheat$onSpeedFactor(float factor) {
+        LocalPlayer player = cheat$localPlayer();
+        if (player == null) return factor;
+        return (float) Client.events().post(new BlockPhysicsEvent(BlockPhysicsEvent.Kind.SPEED_FACTOR, player,
+                null, factor)).getValue();
     }
 
     // ---------------------------------------------------------------- break speed (BreakSpeedEvent)

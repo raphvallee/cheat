@@ -4,6 +4,7 @@
   "package": "dev.cheat.client.mixin",
   "compatibilityLevel": "JAVA_25",
   "client": [
+    "BlockStateBaseMixin",
     "CameraMixin",
     "ChatScreenMixin",
     "ClientInputAccessor",
@@ -21,6 +22,7 @@
     "LevelExtractorMixin",
     "LightmapRenderStateExtractorMixin",
     "LiquidBlockMixin",
+    "LivingEntityAccessor",
     "LivingEntityMixin",
     "LocalPlayerAccessor",
     "LocalPlayerMixin",
