@@ -32,7 +32,7 @@ public final class Sprint extends Module {
     private void onSprint(SprintEvent event) {
         if (!omniSprint.get()) return;
         Vec2 move = event.getPlayer().input.getMoveVector();
-        boolean allowed = event.isMoving() && (sideSprint.get() || move.x == 0);
+        boolean allowed = event.isMoving() && (sideSprint.get() || move.y < 0);
         event.setResult(event.resultWithDirection(event.isMovingForward() || allowed));
     }
 
