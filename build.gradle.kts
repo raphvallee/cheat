@@ -92,7 +92,6 @@ tasks.named<JavaExec>("runClientOnline") {
             "--username", session.username(),
             "--uuid", session.uuid(),
             "--accessToken", session.accessToken(),
-            "--userType", "msa",
         )
     }
 }
