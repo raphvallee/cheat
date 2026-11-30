@@ -5,6 +5,7 @@ import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import dev.cheat.client.Client;
+import dev.cheat.client.event.events.BlockPickEvent;
 import dev.cheat.client.event.events.MotionEvent;
 import dev.cheat.client.event.events.MoveInputEvent;
 import dev.cheat.client.event.events.MoveKeysEvent;
@@ -16,7 +17,9 @@ import dev.cheat.client.event.events.SprintEvent;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.ClientInput;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.HitResult;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -170,6 +173,18 @@ public abstract class LocalPlayerMixin {
     private static AABB cheat$growPickSearch(AABB box, double x, double y, double z, Operation<AABB> original) {
         double extra = Client.hasListeners(HitboxEvent.class) ? HitboxEvent.MAX_SEARCH_MARGIN - 1.0 : 0.0;
         return original.call(box, x + extra, y + extra, z + extra);
+    }
+
+    // ---------------------------------------------------------------- crosshair block (BlockPickEvent)
+
+    @WrapOperation(method = "pick", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/entity/Entity;pick(DFZ)Lnet/minecraft/world/phys/HitResult;"))
+    private static HitResult cheat$onBlockPick(Entity cameraEntity, double range, float partialTicks, boolean fluids,
+                                               Operation<HitResult> original) {
+        if (!Client.isReady()) return original.call(cameraEntity, range, partialTicks, fluids);
+        BlockPickEvent event = Client.events().post(new BlockPickEvent(cameraEntity, range, partialTicks, fluids));
+        if (event.getResult() != null) return event.getResult();
+        return original.call(cameraEntity, range, partialTicks, event.isIncludeFluids());
     }
 
     // ---------------------------------------------------------------- portals (PortalScreenEvent)
