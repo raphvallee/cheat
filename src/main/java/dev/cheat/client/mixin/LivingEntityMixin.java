@@ -7,8 +7,11 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.llamalad7.mixinextras.sugar.Share;
 import com.llamalad7.mixinextras.sugar.ref.LocalBooleanRef;
+import com.llamalad7.mixinextras.sugar.ref.LocalRef;
 import dev.cheat.client.Client;
 import dev.cheat.client.event.events.BlockPhysicsEvent;
+import dev.cheat.client.event.events.EffectEvent;
+import dev.cheat.client.event.events.ElytraRotationEvent;
 import dev.cheat.client.event.events.FluidTravelEvent;
 import dev.cheat.client.event.events.JumpEvent;
 import dev.cheat.client.event.events.JumpGroundEvent;
@@ -18,9 +21,14 @@ import dev.cheat.client.event.events.SwingEvent;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.component.SwingAnimation;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.material.FluidState;
 import org.spongepowered.asm.mixin.Mixin;
@@ -123,6 +131,45 @@ public abstract class LivingEntityMixin {
         if (player == null) return original.call(swingState, hand, animation, duration);
         SwingEvent event = Client.events().post(new SwingEvent(player, hand, duration));
         return !event.isCancelled() && original.call(swingState, hand, animation, event.getDuration());
+    }
+
+    // ---------------------------------------------------------------- effects (EffectEvent)
+
+    @ModifyReturnValue(method = "hasEffect", at = @At("RETURN"))
+    private boolean cheat$onHasEffect(boolean has, @Local(argsOnly = true) Holder<MobEffect> effect) {
+        if (!Client.hasListeners(EffectEvent.class)) return has;
+        LocalPlayer player = cheat$localPlayer();
+        if (player == null) return has;
+        return Client.events().post(new EffectEvent(player, effect, player.getActiveEffectsMap().get(effect)))
+                .getInstance() != null;
+    }
+
+    @ModifyReturnValue(method = "getEffect", at = @At("RETURN"))
+    private MobEffectInstance cheat$onGetEffect(MobEffectInstance instance, @Local(argsOnly = true) Holder<MobEffect> effect) {
+        if (!Client.hasListeners(EffectEvent.class)) return instance;
+        LocalPlayer player = cheat$localPlayer();
+        if (player == null) return instance;
+        return Client.events().post(new EffectEvent(player, effect, instance)).getInstance();
+    }
+
+    // ---------------------------------------------------------------- elytra (ElytraRotationEvent)
+
+    @WrapOperation(method = "updateFallFlyingMovement", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/entity/LivingEntity;getLookAngle()Lnet/minecraft/world/phys/Vec3;"))
+    private Vec3 cheat$onElytraLook(LivingEntity self, Operation<Vec3> original,
+                                    @Share("elytra") LocalRef<ElytraRotationEvent> shared) {
+        LocalPlayer player = cheat$localPlayer();
+        if (player == null) return original.call(self);
+        ElytraRotationEvent event = Client.events().post(new ElytraRotationEvent(player, player.getYRot(), player.getXRot()));
+        shared.set(event);
+        return Entity.calculateViewVector(event.getPitch(), event.getYaw());
+    }
+
+    @WrapOperation(method = "updateFallFlyingMovement", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/entity/LivingEntity;getXRot()F"))
+    private float cheat$onElytraPitch(LivingEntity self, Operation<Float> original,
+                                      @Share("elytra") LocalRef<ElytraRotationEvent> shared) {
+        return shared.get() != null ? shared.get().getPitch() : original.call(self);
     }
 
     // ---------------------------------------------------------------- stepping (StepHeightEvent)

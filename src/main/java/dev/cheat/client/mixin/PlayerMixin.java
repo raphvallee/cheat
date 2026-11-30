@@ -13,10 +13,12 @@ import dev.cheat.client.event.events.AttackSlowdownEvent;
 import dev.cheat.client.event.events.BlockPhysicsEvent;
 import dev.cheat.client.event.events.BreakSpeedEvent;
 import dev.cheat.client.event.events.EdgeBackOffEvent;
+import dev.cheat.client.event.events.PoseEvent;
 import dev.cheat.client.event.events.ReachEvent;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.state.BlockState;
@@ -62,6 +64,15 @@ public abstract class PlayerMixin {
     private void cheat$onAttackStopSprint(Player self, boolean sprinting, Operation<Void> original,
                                           @Share("attackSlowdown") LocalRef<AttackSlowdownEvent> shared) {
         if (shared.get() == null || shared.get().isStopSprint()) original.call(self, sprinting);
+    }
+
+    // ---------------------------------------------------------------- pose (PoseEvent)
+
+    @WrapOperation(method = "updatePlayerPose", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/entity/player/Player;setPose(Lnet/minecraft/world/entity/Pose;)V"))
+    private void cheat$onPose(Player self, Pose pose, Operation<Void> original) {
+        LocalPlayer player = cheat$localPlayer();
+        original.call(self, player == null ? pose : Client.events().post(new PoseEvent(player, pose)).getPose());
     }
 
     // ---------------------------------------------------------------- block speed factor (BlockPhysicsEvent)

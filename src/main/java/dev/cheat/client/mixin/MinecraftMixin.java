@@ -1,11 +1,15 @@
 package dev.cheat.client.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import dev.cheat.client.Client;
 import dev.cheat.client.event.events.ClickEvent;
+import dev.cheat.client.event.events.ClientTicksEvent;
 import dev.cheat.client.event.events.MultiActionEvent;
+import dev.cheat.client.event.events.ReducedDebugInfoEvent;
 import dev.cheat.client.event.events.Render3DEvent;
 import dev.cheat.client.event.events.TickEvent;
+import dev.cheat.client.event.events.TimerEvent;
 import dev.cheat.client.event.events.WorldChangeEvent;
 import net.minecraft.CrashReport;
 import net.minecraft.client.Minecraft;
@@ -54,6 +58,26 @@ public abstract class MinecraftMixin {
     @Inject(method = "tick", at = @At("RETURN"))
     private void cheat$onTickPost(CallbackInfo ci) {
         if (Client.isReady()) Client.events().post(new TickEvent(TickEvent.State.POST));
+    }
+
+    // ---------------------------------------------------------------- timer (TimerEvent, ClientTicksEvent)
+
+    @ModifyReturnValue(method = "getTickTargetMillis", at = @At("RETURN"))
+    private float cheat$onTimer(float millis) {
+        if (!Client.isReady()) return millis;
+        float speed = Client.events().post(new TimerEvent()).getSpeed();
+        return speed > 0.0F ? millis / speed : millis;
+    }
+
+    @ModifyExpressionValue(method = "runTick", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/DeltaTracker$Timer;advanceGameTime(J)I"))
+    private int cheat$onClientTicks(int ticks) {
+        return Client.isReady() ? Math.max(0, Client.events().post(new ClientTicksEvent(ticks)).getTicks()) : ticks;
+    }
+
+    @ModifyReturnValue(method = "showOnlyReducedInfo", at = @At("RETURN"))
+    private boolean cheat$onReducedDebugInfo(boolean reduced) {
+        return Client.isReady() ? Client.events().post(new ReducedDebugInfoEvent(reduced)).isReduced() : reduced;
     }
 
     // World rendering: runs while the per-frame gizmo collector is open, so Gizmos.* draws in-world

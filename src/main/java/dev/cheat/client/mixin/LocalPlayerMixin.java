@@ -6,6 +6,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import dev.cheat.client.Client;
 import dev.cheat.client.event.events.BlockPickEvent;
+import dev.cheat.client.event.events.GlideStartEvent;
 import dev.cheat.client.event.events.MotionEvent;
 import dev.cheat.client.event.events.MoveInputEvent;
 import dev.cheat.client.event.events.MoveKeysEvent;
@@ -17,6 +18,7 @@ import dev.cheat.client.event.events.SprintEvent;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.ClientInput;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
@@ -140,6 +142,21 @@ public abstract class LocalPlayerMixin {
         MoveKeysEvent event = Client.events().post(new MoveKeysEvent(cheat$self(), input.keyPresses, input.getMoveVector()));
         input.keyPresses = event.getInput();
         ((ClientInputAccessor) input).setMoveVector(event.getMoveVector());
+    }
+
+    // ---------------------------------------------------------------- elytra start (GlideStartEvent)
+
+    /**
+     * Right after vanilla's jump-to-glide check, where {@code wasFallFlying} is stored.
+     */
+    @Inject(method = "aiStep", at = @At(value = "FIELD",
+            target = "Lnet/minecraft/client/player/LocalPlayer;wasFallFlying:Z", opcode = 181 /* PUTFIELD */))
+    private void cheat$onGlideStart(CallbackInfo ci) {
+        if (!Client.isReady()) return;
+        LocalPlayer player = cheat$self();
+        if (Client.events().post(new GlideStartEvent(player)).isStart() && player.tryToStartFallFlying()) {
+            player.connection.send(new ServerboundPlayerCommandPacket(player, ServerboundPlayerCommandPacket.Action.START_FALL_FLYING));
+        }
     }
 
     // ---------------------------------------------------------------- movement input (MoveInputEvent)

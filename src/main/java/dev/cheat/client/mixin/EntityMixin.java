@@ -10,6 +10,7 @@ import dev.cheat.client.Client;
 import dev.cheat.client.event.events.BlockPhysicsEvent;
 import dev.cheat.client.event.events.EntityInterpolationEvent;
 import dev.cheat.client.event.events.MoveYawEvent;
+import dev.cheat.client.event.events.PitchLimitEvent;
 import dev.cheat.client.event.events.PlayerMoveEvent;
 import dev.cheat.client.event.events.PushEvent;
 import dev.cheat.client.event.events.StepEvent;
@@ -82,6 +83,18 @@ public abstract class EntityMixin {
     private Vec3 cheat$onStep(Vec3 stepped, @Local(argsOnly = true) Vec3 requested) {
         if (!cheat$isLocalPlayer((Entity) (Object) this)) return stepped;
         return Client.events().post(new StepEvent((LocalPlayer) (Object) this, requested, stepped)).getMovement();
+    }
+
+    // ---------------------------------------------------------------- pitch limit (PitchLimitEvent)
+
+    /**
+     * Both pitch clamps of {@code turn}: the pitch and the previous pitch.
+     */
+    @WrapOperation(method = "turn", at = @At(value = "INVOKE", target = "Lnet/minecraft/util/Mth;clamp(FFF)F"))
+    private float cheat$onPitchLimit(float value, float min, float max, Operation<Float> original) {
+        if (!cheat$isLocalPlayer((Entity) (Object) this)) return original.call(value, min, max);
+        PitchLimitEvent event = Client.events().post(new PitchLimitEvent((LocalPlayer) (Object) this));
+        return original.call(value, event.getMin(), event.getMax());
     }
 
     // ---------------------------------------------------------------- interpolation (EntityInterpolationEvent)

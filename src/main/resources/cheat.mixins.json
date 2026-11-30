@@ -20,6 +20,7 @@
     "EntityMixin",
     "EntityRenderDispatcherMixin",
     "EnvironmentAttributeProbeMixin",
+    "FireworkRocketEntityMixin",
     "FirstPersonHandsAndItemsRendererMixin",
     "FogRendererMixin",
     "FontMixin",
@@ -40,6 +41,7 @@
     "LocalPlayerMixin",
     "MinecraftAccessor",
     "MinecraftMixin",
+    "MobMixin",
     "ModelBlockRendererMixin",
     "MouseHandlerMixin",
     "MultiPlayerGameModeAccessor",
@@ -51,6 +53,7 @@
     "ProjectileUtilMixin",
     "ScreenEffectRendererMixin",
     "SectionCompilerMixin",
+    "TridentItemMixin",
     "WeatherEffectRendererMixin"
   ],
   "injectors": {
