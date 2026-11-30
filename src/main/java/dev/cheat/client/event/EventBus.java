@@ -93,6 +93,18 @@ public final class EventBus {
         return event;
     }
 
+    /**
+     * Whether posting an event of {@code type} would reach at least one handler. Hooks on hot paths (per block,
+     * per text draw) check this first to skip building the event.
+     */
+    public boolean hasHandlers(Class<? extends Event> type) {
+        for (Class<?> c = type; c != null && Event.class.isAssignableFrom(c); c = c.getSuperclass()) {
+            List<Handler> list = handlers.get(c);
+            if (list != null && !list.isEmpty()) return true;
+        }
+        return false;
+    }
+
     private List<Handler> handlersFor(Class<?> type) {
         List<Handler> single = null;
         List<Handler> merged = null;

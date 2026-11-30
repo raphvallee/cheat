@@ -9,14 +9,24 @@
     "ClientPacketListenerMixin",
     "ConnectionMixin",
     "EntityMixin",
+    "EntityRenderDispatcherMixin",
+    "FirstPersonHandsAndItemsRendererMixin",
+    "FontMixin",
     "GameRendererMixin",
     "HudMixin",
     "KeyboardHandlerMixin",
+    "LevelExtractorMixin",
+    "LightmapRenderStateExtractorMixin",
     "LivingEntityMixin",
     "LocalPlayerAccessor",
     "LocalPlayerMixin",
     "MinecraftMixin",
-    "MouseHandlerMixin"
+    "ModelBlockRendererMixin",
+    "MouseHandlerMixin",
+    "ParticleEngineMixin",
+    "ScreenEffectRendererMixin",
+    "SectionCompilerMixin",
+    "WeatherEffectRendererMixin"
   ],
   "injectors": {
     "defaultRequire": 1

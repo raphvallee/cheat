@@ -2,6 +2,7 @@ package dev.cheat.client;
 
 import dev.cheat.client.command.CommandManager;
 import dev.cheat.client.config.ConfigManager;
+import dev.cheat.client.event.Event;
 import dev.cheat.client.event.EventBus;
 import dev.cheat.client.module.ModuleManager;
 import net.minecraft.client.Minecraft;
@@ -78,6 +79,14 @@ public final class Client {
 
     public static EventBus events() {
         return instance.eventBus;
+    }
+
+    /**
+     * Whether the client is ready and something subscribes to {@code type}. Hooks on hot paths use it to skip
+     * building events nobody listens to.
+     */
+    public static boolean hasListeners(Class<? extends Event> type) {
+        return ready && instance.eventBus.hasHandlers(type);
     }
 
     public static ModuleManager modules() {

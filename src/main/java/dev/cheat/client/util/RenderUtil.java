@@ -93,4 +93,16 @@ public final class RenderUtil {
     public static void line(Vec3 from, Vec3 to, int color, float lineWidth) {
         Gizmos.line(from, to, color, lineWidth);
     }
+
+    // ---------------------------------------------------------------- world
+
+    /**
+     * Rebuilds every chunk section mesh, like F3+A. Call it after changing a
+     * {@link dev.cheat.client.event.events.BlockVisibilityEvent} / {@code BlockFaceCullEvent} rule. Safe from any
+     * thread and outside of a world.
+     */
+    public static void reloadChunks() {
+        Minecraft mc = Minecraft.getInstance();
+        mc.execute(mc.levelExtractor::allChanged);
+    }
 }
