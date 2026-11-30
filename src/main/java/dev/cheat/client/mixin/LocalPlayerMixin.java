@@ -7,12 +7,14 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import dev.cheat.client.Client;
 import dev.cheat.client.event.events.MotionEvent;
 import dev.cheat.client.event.events.MoveInputEvent;
+import dev.cheat.client.event.events.MoveKeysEvent;
 import dev.cheat.client.event.events.HitboxEvent;
 import dev.cheat.client.event.events.PlayerTickEvent;
 import dev.cheat.client.event.events.PortalScreenEvent;
 import dev.cheat.client.event.events.PushEvent;
 import dev.cheat.client.event.events.SprintEvent;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.ClientInput;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.phys.AABB;
 import org.spongepowered.asm.mixin.Mixin;
@@ -123,6 +125,18 @@ public abstract class LocalPlayerMixin {
         SprintEvent event = new SprintEvent(type, cheat$self(), otherConditions);
         if (Client.isReady()) Client.events().post(event);
         return event.getResult();
+    }
+
+    // ---------------------------------------------------------------- movement keys (MoveKeysEvent)
+
+    @Inject(method = "aiStep", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/player/ClientInput;tick()V", shift = At.Shift.AFTER))
+    private void cheat$onMoveKeys(CallbackInfo ci) {
+        if (!Client.isReady()) return;
+        ClientInput input = cheat$self().input;
+        MoveKeysEvent event = Client.events().post(new MoveKeysEvent(cheat$self(), input.keyPresses, input.getMoveVector()));
+        input.keyPresses = event.getInput();
+        ((ClientInputAccessor) input).setMoveVector(event.getMoveVector());
     }
 
     // ---------------------------------------------------------------- movement input (MoveInputEvent)
