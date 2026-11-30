@@ -104,6 +104,35 @@ src/main/java/dev/cheat/client/
 | `ChatSendEvent`                     | `ChatScreen.handleChatInput`                                          | cancellable                                                      |
 | `WorldChangeEvent`                  | `Minecraft.setLevel` / `disconnect` / `clearClientLevel`              | level is `null` when leaving                                     |
 
+### Hooks for more modules
+
+Each event class documents when it fires and what it can change. Events marked *hot* fire very often and are only
+built while a handler is subscribed.
+
+| Event                                            | Fired from                                                                     | For                      |
+|--------------------------------------------------|--------------------------------------------------------------------------------|--------------------------|
+| `MouseTurnEvent`                                 | `LocalPlayer.turn` call in `MouseHandler.turnPlayer`, cancellable              | FreeLook                 |
+| `CameraSetupEvent`                               | `Camera.alignWithEntity`, before the third-person offset                       | FreeLook, preview        |
+| `CameraClipEvent`                                | `Camera.getMaxZoom` call, third-person distance and block collision            | CameraClip               |
+| `FovEvent` (WORLD/HAND)                          | return of `Camera.calculateFov` / `calculateHudFov`, no slider clamp           | Zoom, CustomFOV          |
+| `HurtCamEvent`                                   | `GameRenderer.bobHurt`, cancellable                                            | NoHurtCam                |
+| `BlockVisibilityEvent` / `BlockFaceCullEvent`    | `SectionCompiler.compile` / `ModelBlockRenderer.shouldRenderFace`, *hot*, worker threads; call `RenderUtil.reloadChunks()` after a change | XRay |
+| `LightmapEvent`                                  | end of `LightmapRenderStateExtractor.extract`, writable lightmap inputs        | Fullbright               |
+| `EntityRenderStateEvent`                         | end of `EntityRenderDispatcher.extractEntity`, *hot*                           | Chams, rotation preview  |
+| `EntitySubmitEvent`                              | `EntityRenderDispatcher.submit`, cancellable, *hot*                            | Chams                    |
+| `EntityCullEvent`                                | return of `LevelExtractor.isEntityVisible`, *hot*                              | Chams through walls      |
+| `RenderOverlayEvent`                             | fire, water, in-block, totem, vignette, spyglass, helmet, powder snow, portal, nausea and weather overlays, cancellable | NoRender |
+| `ParticleEvent`                                  | `ParticleEngine.add`, cancellable, *hot*                                       | NoRender                 |
+| `HeldItemRenderEvent` (ARM/ITEM)                 | `FirstPersonHandsAndItemsRenderer`, pose, swing and equip progress, cancellable | Animations, ViewModel   |
+| `TextReplaceEvent`                               | `Font.prepareText` / `Font.width`, *hot*                                       | NameProtect              |
+| `HudElementEvent`                                | crosshair, effects, boss bar, scoreboard, action bar and title in `Hud`, cancellable | HUD clean-up       |
+| `EdgeBackOffEvent`                               | `isStayingOnGroundSurface` in `Player.maybeBackOffFromEdge`                    | SafeWalk, Eagle          |
+| `PushEvent` (ENTITY/FLUID/BLOCK)                 | `Entity.push`, fluid current, `LocalPlayer.moveTowardsClosestSpace`, cancellable | NoPush                 |
+| `FluidCollisionEvent`                            | return of `LiquidBlock.getCollisionShape` for the local player                 | Jesus                    |
+| `AttackSlowdownEvent`                            | motion factor and sprint stop in `Player.causeExtraKnockback`                  | KeepSprint               |
+| `HitboxEvent`                                    | `getPickRadius` in `ProjectileUtil.getEntityHitResult`, *hot*                  | Hitboxes                 |
+| `PortalScreenEvent`                              | `Screen.isAllowedInPortal` in `LocalPlayer.handlePortalTransitionEffect`        | PortalMenu               |
+
 ### One player tick
 
 The movement events fire in this order (each event class documents its timing):
