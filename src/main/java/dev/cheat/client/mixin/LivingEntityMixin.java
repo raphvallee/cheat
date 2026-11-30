@@ -14,10 +14,13 @@ import dev.cheat.client.event.events.JumpEvent;
 import dev.cheat.client.event.events.JumpGroundEvent;
 import dev.cheat.client.event.events.MoveYawEvent;
 import dev.cheat.client.event.events.StepHeightEvent;
+import dev.cheat.client.event.events.SwingEvent;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.material.FluidState;
 import org.spongepowered.asm.mixin.Mixin;
@@ -107,6 +110,19 @@ public abstract class LivingEntityMixin {
         LocalPlayer player = cheat$localPlayer();
         if (player == null) return inFluid;
         return Client.events().post(new FluidTravelEvent(player, fluid, inFluid)).isFluidTravel();
+    }
+
+    // ---------------------------------------------------------------- arm swing (SwingEvent)
+
+    @WrapOperation(method = "swing(Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/item/component/SwingAnimation;Z)Z",
+            at = @At(value = "INVOKE",
+                    target = "Lnet/minecraft/world/entity/LivingEntity$SwingState;startIfAble(Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/item/component/SwingAnimation;I)Z"))
+    private boolean cheat$onSwing(LivingEntity.SwingState swingState, InteractionHand hand, SwingAnimation animation,
+                                  int duration, Operation<Boolean> original) {
+        LocalPlayer player = cheat$localPlayer();
+        if (player == null) return original.call(swingState, hand, animation, duration);
+        SwingEvent event = Client.events().post(new SwingEvent(player, hand, duration));
+        return !event.isCancelled() && original.call(swingState, hand, animation, event.getDuration());
     }
 
     // ---------------------------------------------------------------- stepping (StepHeightEvent)

@@ -69,6 +69,11 @@ public abstract class HudMixin {
         cheat$element(HudElementEvent.Element.TITLE, graphics, ci);
     }
 
+    @Inject(method = "extractTabList", at = @At("HEAD"), cancellable = true)
+    private void cheat$onTabList(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
+        cheat$element(HudElementEvent.Element.TAB_LIST, graphics, ci);
+    }
+
     // ---------------------------------------------------------------- camera overlays (RenderOverlayEvent)
 
     @Unique

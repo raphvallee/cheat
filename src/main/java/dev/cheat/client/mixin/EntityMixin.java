@@ -8,6 +8,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
 import dev.cheat.client.Client;
 import dev.cheat.client.event.events.BlockPhysicsEvent;
+import dev.cheat.client.event.events.EntityInterpolationEvent;
 import dev.cheat.client.event.events.MoveYawEvent;
 import dev.cheat.client.event.events.PlayerMoveEvent;
 import dev.cheat.client.event.events.PushEvent;
@@ -18,7 +19,9 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityFluidInteraction;
+import net.minecraft.world.entity.InterpolationHandler;
 import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.entity.PositionPath;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluid;
@@ -79,6 +82,24 @@ public abstract class EntityMixin {
     private Vec3 cheat$onStep(Vec3 stepped, @Local(argsOnly = true) Vec3 requested) {
         if (!cheat$isLocalPlayer((Entity) (Object) this)) return stepped;
         return Client.events().post(new StepEvent((LocalPlayer) (Object) this, requested, stepped)).getMovement();
+    }
+
+    // ---------------------------------------------------------------- interpolation (EntityInterpolationEvent)
+
+    /**
+     * Returning {@code false} makes vanilla set the position and rotation directly.
+     */
+    @WrapOperation(method = "moveOrInterpolateTo(Lnet/minecraft/world/entity/PositionPath;FFZ)V", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/entity/InterpolationHandler;interpolateTo(Lnet/minecraft/world/entity/PositionPath;FFZ)Z"))
+    private boolean cheat$onInterpolate(InterpolationHandler handler, PositionPath position, float yRot, float xRot,
+                                        boolean hasRotation, Operation<Boolean> original) {
+        Entity self = (Entity) (Object) this;
+        if (Client.hasListeners(EntityInterpolationEvent.class) && self.level().isClientSide()
+                && Client.events().post(new EntityInterpolationEvent(self)).isCancelled()) {
+            handler.cancel();
+            return false;
+        }
+        return original.call(handler, position, yRot, xRot, hasRotation);
     }
 
     // ---------------------------------------------------------------- block physics (BlockPhysicsEvent, StuckInBlockEvent)
