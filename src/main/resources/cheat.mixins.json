@@ -1,0 +1,40 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.cheat.client.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "CameraMixin",
+    "ChatScreenMixin",
+    "ClientPacketListenerMixin",
+    "ConnectionMixin",
+    "EntityMixin",
+    "EntityRenderDispatcherMixin",
+    "FirstPersonHandsAndItemsRendererMixin",
+    "FontMixin",
+    "GameRendererMixin",
+    "HudMixin",
+    "KeyboardHandlerMixin",
+    "LevelExtractorMixin",
+    "LightmapRenderStateExtractorMixin",
+    "LiquidBlockMixin",
+    "LivingEntityMixin",
+    "LocalPlayerAccessor",
+    "LocalPlayerMixin",
+    "MinecraftMixin",
+    "ModelBlockRendererMixin",
+    "MouseHandlerMixin",
+    "ParticleEngineMixin",
+    "PlayerMixin",
+    "ProjectileUtilMixin",
+    "ScreenEffectRendererMixin",
+    "SectionCompilerMixin",
+    "WeatherEffectRendererMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "overwrites": {
+    "requireAnnotations": true
+  }
+}

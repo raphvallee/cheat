@@ -2,6 +2,7 @@ package dev.cheat.client;
 
 import dev.cheat.client.command.CommandManager;
 import dev.cheat.client.config.ConfigManager;
+import dev.cheat.client.event.Event;
 import dev.cheat.client.event.EventBus;
 import dev.cheat.client.module.ModuleManager;
 import net.minecraft.client.Minecraft;
@@ -13,8 +14,9 @@ import java.io.InputStream;
 import java.util.Properties;
 
 /**
- * Client entry point. Created once from {@link dev.cheat.client.hook.Hooks#onStartup} at the end of the
- * {@link Minecraft} constructor and shut down from {@link Minecraft#close()} or when the game crashes.
+ * Client entry point. Created once from {@link ClientEntrypoint} (Fabric calls it from the {@link Minecraft}
+ * constructor) and shut down from {@link Minecraft#close()} or when the game crashes (see
+ * {@link dev.cheat.client.mixin.MinecraftMixin}).
  */
 public final class Client {
     public static final String NAME;
@@ -62,14 +64,14 @@ public final class Client {
     }
 
     /**
-     * The running client, or {@code null} before startup (hooks must check {@link #isReady()}).
+     * The running client, or {@code null} before startup (mixins must check {@link #isReady()}).
      */
     public static Client get() {
         return instance;
     }
 
     /**
-     * Whether startup completed. Hooks do nothing until then.
+     * Whether startup completed. Mixins do nothing until then.
      */
     public static boolean isReady() {
         return ready;
@@ -77,6 +79,14 @@ public final class Client {
 
     public static EventBus events() {
         return instance.eventBus;
+    }
+
+    /**
+     * Whether the client is ready and something subscribes to {@code type}. Hooks on hot paths use it to skip
+     * building events nobody listens to.
+     */
+    public static boolean hasListeners(Class<? extends Event> type) {
+        return ready && instance.eventBus.hasHandlers(type);
     }
 
     public static ModuleManager modules() {
