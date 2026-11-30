@@ -17,6 +17,7 @@
     "KeyboardHandlerMixin",
     "LevelExtractorMixin",
     "LightmapRenderStateExtractorMixin",
+    "LiquidBlockMixin",
     "LivingEntityMixin",
     "LocalPlayerAccessor",
     "LocalPlayerMixin",
@@ -24,6 +25,7 @@
     "ModelBlockRendererMixin",
     "MouseHandlerMixin",
     "ParticleEngineMixin",
+    "PlayerMixin",
     "ScreenEffectRendererMixin",
     "SectionCompilerMixin",
     "WeatherEffectRendererMixin"

@@ -6,6 +6,7 @@ import dev.cheat.client.Client;
 import dev.cheat.client.event.events.MotionEvent;
 import dev.cheat.client.event.events.MoveInputEvent;
 import dev.cheat.client.event.events.PlayerTickEvent;
+import dev.cheat.client.event.events.PushEvent;
 import dev.cheat.client.event.events.SprintEvent;
 import net.minecraft.client.player.LocalPlayer;
 import org.spongepowered.asm.mixin.Mixin;
@@ -130,5 +131,12 @@ public abstract class LocalPlayerMixin {
         player.xxa = event.getStrafe();
         player.zza = event.getForward();
         player.setJumping(event.isJumping());
+    }
+
+    // ---------------------------------------------------------------- block push-out (PushEvent)
+
+    @Inject(method = "moveTowardsClosestSpace", at = @At("HEAD"), cancellable = true)
+    private void cheat$onBlockPush(double x, double z, CallbackInfo ci) {
+        if (Client.isReady() && Client.events().post(new PushEvent(PushEvent.Source.BLOCK)).isCancelled()) ci.cancel();
     }
 }
