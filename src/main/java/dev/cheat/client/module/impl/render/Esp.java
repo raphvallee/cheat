@@ -27,6 +27,7 @@ public final class Esp extends Module {
     private final NumberSetting lineWidth = number("Line width", 2, 1, 6, 0.5);
     private final BooleanSetting fill = bool("Fill", false);
     private final NumberSetting fillAlpha = number("Fill alpha", 40, 5, 255, 5).visibleIf(fill::isEnabled);
+    private final NumberSetting similarHeightRange = number("Similar Height", 40, 1, 300, 1);
 
     public Esp() {
         super("ESP", "Draws boxes around entities.", Category.RENDER);

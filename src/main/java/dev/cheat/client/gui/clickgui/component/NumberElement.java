@@ -3,8 +3,8 @@ package dev.cheat.client.gui.clickgui.component;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.cheat.client.gui.clickgui.Theme;
 import dev.cheat.client.module.setting.NumberSetting;
-import dev.cheat.client.util.KeyUtil;
 import dev.cheat.client.util.RenderUtil;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 import java.math.BigDecimal;
@@ -14,7 +14,14 @@ import java.math.BigDecimal;
  * A {@link NumberSetting#typed() typed} setting is a text field instead: click, type a number, Enter to apply.
  */
 public final class NumberElement extends SettingElement<NumberSetting> {
-    private static int MAX_INPUT_LENGTH = 4;
+    /**
+     * Longest text that can be typed: sign, integer digits of the widest bound, then separator and the step's decimals.
+     */
+    private final int maxInputLength;
+    /**
+     * Whether the step has decimals, so a separator may be typed.
+     */
+    private final boolean decimal;
 
     private boolean dragging;
     /**
@@ -25,14 +32,16 @@ public final class NumberElement extends SettingElement<NumberSetting> {
     public NumberElement(NumberSetting setting) {
         super(setting);
 
-        BigDecimal max = new BigDecimal(setting.getMax()).stripTrailingZeros();
-        BigDecimal step = new BigDecimal(setting.getStep()).stripTrailingZeros();
+        // valueOf uses the shortest decimal form (0.1 stays 0.1), unlike new BigDecimal(double).
+        int intLength = Math.max(integerDigits(setting.getMin()), integerDigits(setting.getMax()));
+        int decimals = Math.max(0, BigDecimal.valueOf(setting.getStep()).stripTrailingZeros().scale());
+        int sign = setting.getMin() < 0 ? 1 : 0;
+        decimal = decimals > 0;
+        maxInputLength = sign + intLength + (decimal ? decimals + 1 : 0);
+    }
 
-        int intLength = max.toPlainString().split("\\.")[0].length();
-        int decimalLength = Math.max(0, step.scale());
-        if (decimalLength > 0) decimalLength++;
-
-        MAX_INPUT_LENGTH = intLength + decimalLength;
+    private static int integerDigits(double value) {
+        return BigDecimal.valueOf(Math.abs(value)).toBigInteger().toString().length();
     }
 
     private static String format(double value) {
@@ -77,22 +86,16 @@ public final class NumberElement extends SettingElement<NumberSetting> {
         }
         if (button == LEFT) {
             if (setting.isTyped()) {
-                if (input == null) input = "";
+                if (input == null) startEditing();
                 else commit();
             } else {
-                // IF clicked on percentage text then type
-//                if () {
-//
-//                } else {
-                    // ELSE do that
                     dragging = true;
                     update(mouseX);
-//                }
             }
             return true;
         }
         if (button == RIGHT) {
-            input = null;
+            stopEditing();
             setting.reset();
             return true;
         }
@@ -125,17 +128,9 @@ public final class NumberElement extends SettingElement<NumberSetting> {
         if (input == null) return false;
         switch (key) {
             case InputConstants.KEY_RETURN, InputConstants.KEY_NUMPADENTER -> commit();
-            case InputConstants.KEY_ESCAPE -> input = null;
+            case InputConstants.KEY_ESCAPE -> stopEditing();
             case InputConstants.KEY_BACKSPACE -> {
                 if (!input.isEmpty()) input = input.substring(0, input.length() - 1);
-            }
-            default -> {
-                boolean digit = key >= InputConstants.KEY_1 && key <= InputConstants.KEY_0;
-                boolean separator = (key == InputConstants.KEY_PERIOD || key == InputConstants.KEY_COMMA) && input.indexOf('.') < 0;
-                boolean minus = key == InputConstants.KEY_MINUS && input.isEmpty() && setting.getMin() < 0;
-                if ((digit || separator || minus) && input.length() < MAX_INPUT_LENGTH) {
-                    input += separator ? '.' : KeyUtil.name(key);
-                }
             }
         }
         return true;
@@ -143,15 +138,31 @@ public final class NumberElement extends SettingElement<NumberSetting> {
 
     @Override
     public boolean charTyped(int codepoint) {
-        // NEVER HITS FROM MY OWN PLAYTESTING
         if (input == null) return false;
         boolean digit = codepoint >= '0' && codepoint <= '9';
-        boolean separator = (codepoint == '.' || codepoint == ',') && input.indexOf('.') < 0;
+        boolean separator = decimal && (codepoint == '.' || codepoint == ',') && input.indexOf('.') < 0;
         boolean minus = codepoint == '-' && input.isEmpty() && setting.getMin() < 0;
-        if ((digit || separator || minus) && input.length() < MAX_INPUT_LENGTH) {
+        if ((digit || separator || minus) && input.length() < maxInputLength) {
             input += separator ? '.' : String.valueOf((char) codepoint);
         }
         return true;
+    }
+
+    /**
+     * Starts editing and turns on SDL text input, without which {@link #charTyped(int)} never receives characters.
+     */
+    private void startEditing() {
+        input = "";
+        Minecraft.getInstance().textInputManager().startTextInput(this);
+    }
+
+    /**
+     * Stops editing without applying and turns SDL text input back off.
+     */
+    private void stopEditing() {
+        if (input == null) return;
+        input = null;
+        Minecraft.getInstance().textInputManager().stopTextInput(this);
     }
 
     /**
@@ -160,7 +171,7 @@ public final class NumberElement extends SettingElement<NumberSetting> {
     private void commit() {
         if (input == null) return;
         String typed = input;
-        input = null;
+        stopEditing();
         if (typed.isEmpty() || typed.equals(".") || typed.equals("-") || typed.equals("-.")) return;
         try {
             setting.parse(typed);
