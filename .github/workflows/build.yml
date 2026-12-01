@@ -1,0 +1,51 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**.md"
+      - "assets/**"
+      - ".gitignore"
+  pull_request:
+    paths-ignore:
+      - "**.md"
+      - "assets/**"
+      - ".gitignore"
+  workflow_dispatch:
+
+# Cancel superseded runs on the same PR or branch.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # The Gradle JVM must be 25 (Loom requires it), which also satisfies the
+      # toolchain in build.gradle.kts, so no toolchain download happens.
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+
+      # Caches the Gradle User Home (wrapper, dependencies, Loom's Minecraft
+      # jars, local build cache). Only runs on main write to the cache, PRs
+      # restore from it read-only. Also validates the Gradle wrapper.
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          # Optional: set this secret (base64 AES key, `openssl rand -base64 16`)
+          # to also cache the configuration cache between runs.
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+
+      - name: Build
+        run: ./gradlew build --configuration-cache
