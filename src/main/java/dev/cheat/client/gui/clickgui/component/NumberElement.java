@@ -12,6 +12,7 @@ import java.math.BigDecimal;
 /**
  * Slider: click or drag to set, right click to reset to default.
  * A {@link NumberSetting#typed() typed} setting is a text field instead: click, type a number, Enter to apply.
+ * A {@link NumberSetting#asSlider(double) range} setting has two ends: click or drag moves the closest one.
  */
 public final class NumberElement extends SettingElement<NumberSetting> {
     /**
@@ -24,6 +25,10 @@ public final class NumberElement extends SettingElement<NumberSetting> {
     private final boolean decimal;
 
     private boolean dragging;
+    /**
+     * For a range: whether the right end is the one being dragged.
+     */
+    private boolean draggingHigh;
     /**
      * Text being typed, or {@code null} when not editing.
      */
@@ -68,13 +73,40 @@ public final class NumberElement extends SettingElement<NumberSetting> {
         int trackWidth = width - Theme.PADDING * 2 - 2;
         int trackY = y + height() - 4;
         RenderUtil.rect(g, trackX, trackY, trackWidth, 2, Theme.SLIDER_TRACK);
+        if (setting.isSlider()) {
+            int lowX = trackX + (int) Math.round(trackWidth * setting.getPercent());
+            int highX = trackX + (int) Math.round(trackWidth * setting.getHighPercent());
+            RenderUtil.rect(g, lowX, trackY, highX - lowX, 2, Theme.accent());
+            // Ends to grab
+            RenderUtil.rect(g, lowX - 1, trackY - 1, 2, 4, Theme.TEXT);
+            RenderUtil.rect(g, highX - 1, trackY - 1, 2, 4, Theme.TEXT);
+            return;
+        }
         RenderUtil.rect(g, trackX, trackY, (int) Math.round(trackWidth * setting.getPercent()), 2, Theme.accent());
     }
 
-    private void update(double mouseX) {
+    private double percentAt(double mouseX) {
         int trackX = x + Theme.PADDING + 2;
         int trackWidth = width - Theme.PADDING * 2 - 2;
-        setting.setPercent((mouseX - trackX) / trackWidth);
+        return (mouseX - trackX) / trackWidth;
+    }
+
+    private void update(double mouseX) {
+        double percent = percentAt(mouseX);
+        if (!setting.isSlider()) setting.setPercent(percent);
+        else if (draggingHigh) setting.setHighPercent(percent);
+        else setting.setPercent(percent);
+    }
+
+    /**
+     * Picks the range end closest to the click; when both ends overlap, the side clicked decides.
+     */
+    private boolean closestIsHigh(double mouseX) {
+        double percent = percentAt(mouseX);
+        double low = setting.getPercent();
+        double high = setting.getHighPercent();
+        if (low == high) return percent > high;
+        return Math.abs(percent - high) < Math.abs(percent - low);
     }
 
     @Override
@@ -90,6 +122,7 @@ public final class NumberElement extends SettingElement<NumberSetting> {
                 else commit();
             } else {
                     dragging = true;
+                    draggingHigh = setting.isSlider() && closestIsHigh(mouseX);
                     update(mouseX);
             }
             return true;
@@ -183,8 +216,11 @@ public final class NumberElement extends SettingElement<NumberSetting> {
     @Override
     public String getDescription(double mouseX, double mouseY) {
         String description = super.getDescription(mouseX, mouseY);
-        if (!setting.isTyped() || !hovered(mouseX, mouseY)) return description;
-        String hint = "Click, type a number (" + format(setting.getMin()) + "-" + format(setting.getMax()) + ") and press Enter. Right click to reset.";
+        if (!hovered(mouseX, mouseY)) return description;
+        String hint;
+        if (setting.isSlider()) hint = "Drag either end to set the range. Right click to reset.";
+        else if (setting.isTyped()) hint = "Click, type a number (" + format(setting.getMin()) + "-" + format(setting.getMax()) + ") and press Enter. Right click to reset.";
+        else return description;
         return description == null ? hint : description + " " + hint;
     }
 }

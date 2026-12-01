@@ -39,7 +39,14 @@ public abstract class Setting<T> {
         T validated = validate(newValue);
         if (validated.equals(value)) return;
         value = validated;
-        for (Consumer<T> listener : listeners) listener.accept(validated);
+        notifyListeners();
+    }
+
+    /**
+     * Runs the {@link #onChange} listeners with the current value, for subclasses holding extra state.
+     */
+    protected void notifyListeners() {
+        for (Consumer<T> listener : listeners) listener.accept(value);
     }
 
     public T getDefault() {
