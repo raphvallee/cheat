@@ -16,6 +16,9 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
  *     <li>{@link Element#SCOREBOARD}: the sidebar ({@code Hud.extractScoreboardSidebar}).</li>
  *     <li>{@link Element#ACTION_BAR}: the message above the hotbar ({@code Hud.extractOverlayMessage}).</li>
  *     <li>{@link Element#TITLE}: title and subtitle ({@code Hud.extractTitle}).</li>
+ *     <li>{@link Element#TAB_LIST}: the player list ({@code Hud.extractTabList}). Fired every frame, also while the
+ *     list key is not held; vanilla decides after the event whether to show it. Cancel to hide it, or to draw a
+ *     custom list while {@code mc.options.keyPlayerList.isDown()}.</li>
  * </ul>
  */
 public final class HudElementEvent extends CancellableEvent {
@@ -35,5 +38,5 @@ public final class HudElementEvent extends CancellableEvent {
         return graphics;
     }
 
-    public enum Element {CROSSHAIR, STATUS_EFFECTS, BOSS_BAR, SCOREBOARD, ACTION_BAR, TITLE}
+    public enum Element {CROSSHAIR, STATUS_EFFECTS, BOSS_BAR, SCOREBOARD, ACTION_BAR, TITLE, TAB_LIST}
 }

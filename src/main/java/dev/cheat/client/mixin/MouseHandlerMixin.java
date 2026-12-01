@@ -4,6 +4,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import dev.cheat.client.Client;
 import dev.cheat.client.event.events.MouseInputEvent;
+import dev.cheat.client.event.events.MouseScrollEvent;
 import dev.cheat.client.event.events.MouseTurnEvent;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.MouseHandler;
@@ -35,5 +36,13 @@ public abstract class MouseHandlerMixin {
         }
         MouseTurnEvent event = Client.events().post(new MouseTurnEvent(deltaX, deltaY));
         if (!event.isCancelled()) original.call(player, event.getDeltaX(), event.getDeltaY());
+    }
+
+    @Inject(method = "onScroll", at = @At("HEAD"), cancellable = true)
+    private void cheat$onScroll(long handle, double xoffset, double yoffset, CallbackInfo ci) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!Client.isReady() || handle == 0L || handle != mc.getWindow().handle()) return;
+        boolean inScreen = mc.gui.overlay() != null || mc.gui.screen() != null;
+        if (Client.events().post(new MouseScrollEvent(xoffset, yoffset, inScreen)).isCancelled()) ci.cancel();
     }
 }

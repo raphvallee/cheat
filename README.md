@@ -133,17 +133,112 @@ built while a handler is subscribed.
 | `HitboxEvent`                                    | `getPickRadius` in `ProjectileUtil.getEntityHitResult`, *hot*                  | Hitboxes                 |
 | `PortalScreenEvent`                              | `Screen.isAllowedInPortal` in `LocalPlayer.handlePortalTransitionEffect`        | PortalMenu               |
 
+### Hooks for LiquidBounce-style modules
+
+These events cover the vanilla code paths that LiquidBounce's modules depend on. As above, *hot* events are only built
+while a handler is subscribed, and events on shared code (entities, blocks, effects) only fire for the local player.
+
+#### Input, combat and interaction
+
+| Event                                     | Fired from                                                                         | For                                            |
+|-------------------------------------------|------------------------------------------------------------------------------------|------------------------------------------------|
+| `MoveKeysEvent`                           | after `input.tick()` in `LocalPlayer.aiStep`, writable key presses and move vector | Eagle, Sneak, AutoWalk, InventoryMove, SnapTap |
+| `KeyBindingEvent`                         | return of `KeyMapping.isDown`, *hot*                                               | AutoBow, SmartEat, AutoBreak                   |
+| `MouseScrollEvent`                        | `MouseHandler.onScroll`, cancellable (also the hotbar scroll)                      | Zoom, CameraClip                               |
+| `AttackEvent` (PRE/POST)                  | `MultiPlayerGameMode.attack`, PRE cancellable                                      | Criticals, AutoWeapon, SuperKnockback          |
+| `ClickEvent` (ATTACK/CONTINUE_ATTACK/USE) | `Minecraft.startAttack` / `continueAttack` / `startUseItem`, cancellable           | AutoClicker, FastPlace                         |
+| `MultiActionEvent`                        | use-while-breaking and attack / break-while-using checks in `Minecraft`            | MultiActions                                   |
+| `InteractEvent` (ENTITY/BLOCK/ITEM)       | `MultiPlayerGameMode.interact` / `useItemOn` / `useItem`, cancellable              | Scaffold, NoInteract                           |
+| `BlockBreakEvent` (START/ABORT)           | `MultiPlayerGameMode.startDestroyBlock` / `stopDestroyBlock`, cancellable          | AutoTool, AbortBreaking, Nuker                 |
+| `BlockBreakProgressEvent`                 | `getDestroyProgress` in `continueDestroyBlock`, writable delta                     | FastBreak, PacketMine                          |
+| `BreakSpeedEvent`                         | return of `Player.getDestroySpeed`, switchable water and air penalties             | NoSlowBreak, AutoTool                          |
+| `ReachEvent` (ENTITY/BLOCK)               | return of `Player.entityInteractionRange` / `blockInteractionRange`                | Reach                                          |
+| `BlockPickEvent`                          | block raycast in `LocalPlayer.pick`, fluids or a replaced result                   | LiquidPlace, GhostHand                         |
+
+#### Movement
+
+| Event                                                          | Fired from                                                                           | For                              |
+|----------------------------------------------------------------|--------------------------------------------------------------------------------------|----------------------------------|
+| `PlayerMoveEvent`                                              | start of `Entity.move` for the local player, writable movement                       | Speed, Strafe, Fly, Anchor       |
+| `JumpEvent` (PRE/POST)                                         | `LivingEntity.jumpFromGround`, PRE cancellable with writable power                   | HighJump, LongJump               |
+| `JumpGroundEvent`                                              | ground part of the jump check in `LivingEntity.aiStep`                               | AirJump                          |
+| `BlockCollisionEvent`                                          | `BlockStateBase.getCollisionShape` with the local player's context, *hot*            | Phase, BlockWalk, AvoidHazards   |
+| `BlockPhysicsEvent` (FRICTION/SPEED_FACTOR/JUMP_FACTOR/BOUNCE) | block friction in `travelInAir`, `getBlockSpeedFactor`, `getBlockJumpFactor`, bounce | NoSlow, TerrainSpeed, AntiBounce |
+| `StuckInBlockEvent`                                            | `Entity.makeStuckInBlock`, cancellable, writable multiplier                          | NoWeb, NoSlow                    |
+| `FluidTravelEvent`                                             | `shouldTravelInFluid` in `LivingEntity.travel`                                       | NoSlow in fluids                 |
+| `StepHeightEvent` / `StepEvent`                                | return of `LivingEntity.maxUpStep` / step-up result in `Entity.collide`              | Step, ReverseStep                |
+| `PoseEvent`                                                    | `setPose` in `Player.updatePlayerPose`                                               | NoPose                           |
+| `GlideStartEvent`                                              | after the glide check in `LocalPlayer.aiStep`, can start gliding                     | ElytraRecast                     |
+| `ElytraRotationEvent`                                          | rotation in `LivingEntity.updateFallFlyingMovement`                                  | ElytraTarget                     |
+| `FireworkBoostEvent`                                           | boost in `FireworkRocketEntity.tick`                                                 | ExtendedFirework                 |
+| `RiptideEvent`                                                 | `player.push` in `TridentItem.releaseUsing`                                          | TridentBoost                     |
+| `PitchLimitEvent`                                              | pitch clamps in `Entity.turn`                                                        | NoPitchLimit                     |
+| `MountSaddleEvent`                                             | return of `Mob.isSaddled` for the local player's mount                               | EntityControl                    |
+
+#### Camera, render and UI
+
+| Event                                          | Fired from                                                                               | For                                                       |
+|------------------------------------------------|------------------------------------------------------------------------------------------|-----------------------------------------------------------|
+| `ScreenOpenEvent`                              | `Gui.setScreen`, cancellable or replaceable                                              | InventoryMove, AutoRespawn                                |
+| `PerspectiveEvent`                             | return of `Options.getCameraType`, *hot*                                                 | AutoF5, FreeCam, FreeLook                                 |
+| `ViewBobEvent` (WORLD/HAND)                    | `bobView` calls in `GameRenderer`, cancellable, writable amplitude                       | NoBob, DankBobbing, Tracers                               |
+| `SwingEvent`                                   | `SwingState.startIfAble` in `LivingEntity.swing`, cancellable, writable duration         | NoSwing, Animations                                       |
+| `FogEvent`                                     | return of `FogRenderer.setupFog`, writable `FogData`                                     | AntiBlind, CustomAmbience                                 |
+| `FogEnvironmentEvent`                          | `FogEnvironment.isApplicable` in `FogRenderer`, *hot*                                    | AntiBlind (blindness, darkness, water, lava, powder snow) |
+| `EnvironmentAttributeEvent`                    | return of the camera's `EnvironmentAttributeProbe.getValue`, *hot*                       | CustomAmbience (sky, fog color, sun)                      |
+| `WorldTimeEvent`                               | return of the client clocks' `totalTicks`, *hot*                                         | CustomAmbience (time)                                     |
+| `BlockOutlineEvent`                            | `LevelRenderer.submitBlockOutline`, cancellable, color and width                         | BlockOutline                                              |
+| `AspectRatioEvent` (WORLD/HAND)                | perspective setup in `Camera.update` / `GameRenderer.render3dHud`                        | Aspect                                                    |
+| `SkinEvent`                                    | return of `PlayerInfo.getSkin`, *hot*                                                    | SkinChanger                                               |
+| `EntityInterpolationEvent`                     | `InterpolationHandler.interpolateTo` in `Entity.moveOrInterpolateTo`, cancellable, *hot* | NoInterpolation                                           |
+| `ItemModelSubmitEvent`                         | `ItemStackRenderState.submit`, cancellable, *hot*                                        | ItemChams                                                 |
+| `ChatReceiveEvent`                             | `ChatComponent.addMessage`, cancellable, writable text                                   | BetterChat, filters                                       |
+| `ChatHistoryLimitEvent`                        | the 100 message limit in `ChatComponent`                                                 | BetterChat                                                |
+| `ContainerClickEvent` / `ContainerScrollEvent` | `AbstractContainerScreen.slotClicked` / `mouseScrolled`, cancellable                     | ItemScroller, BetterInventory                             |
+| `EditBoxTextEvent`                             | return of `EditBox.applyFormat` while drawing                                            | TextFieldProtect                                          |
+| `ServerConnectEvent`                           | `ConnectScreen.startConnecting`, cancellable                                             | AutoReconnect                                             |
+
+#### Timer and misc
+
+| Event                   | Fired from                                                                   | For                                    |
+|-------------------------|------------------------------------------------------------------------------|----------------------------------------|
+| `TimerEvent`            | return of `Minecraft.getTickTargetMillis`, speed multiplier                  | Timer                                  |
+| `ClientTicksEvent`      | ticks due in `Minecraft.runTick`, writable                                   | TickBase                               |
+| `EffectEvent`           | return of `LivingEntity.hasEffect` / `getEffect` for the local player, *hot* | AntiLevitation, PotionSpoof, AntiBlind |
+| `ReducedDebugInfoEvent` | return of `Minecraft.showOnlyReducedInfo`                                    | AntiReducedDebugInfo                   |
+
+### Accessors
+
+Private vanilla state used by these hooks, in [`dev.cheat.client.mixin`](src/main/java/dev/cheat/client/mixin). Cast the
+vanilla object to the interface, for example `((MinecraftAccessor) mc).setRightClickDelay(0)`.
+
+| Accessor                          | Gives                                                                                           |
+|-----------------------------------|-------------------------------------------------------------------------------------------------|
+| `MinecraftAccessor`               | `missTime`, `rightClickDelay`, and invokers for `startAttack`, `continueAttack`, `startUseItem` |
+| `MultiPlayerGameModeAccessor`     | `destroyProgress`, `destroyDelay`, `destroyBlockPos`                                            |
+| `LivingEntityAccessor`            | `noJumpDelay`                                                                                   |
+| `KeyMappingAccessor`              | `clickCount` (pending clicks of a key binding)                                                  |
+| `ClientInputAccessor`             | the movement vector of `ClientInput`                                                            |
+| `ChatComponentAccessor`           | the chat messages and lines, and `refreshTrimmedMessages`                                       |
+| `AbstractContainerScreenAccessor` | `hoveredSlot`, and an invoker for `slotClicked`                                                 |
+| `LocalPlayerAccessor`             | `itemUseSpeedMultiplier`, `modifyInputSpeedForSquareMovement`                                   |
+
 ### One player tick
 
 The movement events fire in this order (each event class documents its timing):
 
-1. `LocalPlayer.aiStep`: `input.tick()` reads the keys into `input.getMoveVector()`.
+1. `LocalPlayer.aiStep`: `input.tick()` reads the keys into `input.getMoveVector()`, then `MoveKeysEvent` can
+   change them.
 2. `SprintEvent` START, then STOP while sprinting.
-3. `LivingEntity.aiStep` calls `applyInput()`: vanilla applies the 0.98 factor and the item-use and sneak
+3. `GlideStartEvent`, after vanilla's jump-to-glide check.
+4. `LivingEntity.aiStep` calls `applyInput()`: vanilla applies the 0.98 factor and the item-use and sneak
    slowdowns, then `MoveInputEvent` fires.
-4. Jump: `MoveYawEvent` JUMP for the sprint-jump boost (only when sprinting).
-5. `travel()`: `MoveYawEvent` MOVE for the movement direction.
-6. Later in `Minecraft.tick`, `sendChanges()` fires `MotionEvent` PRE/POST.
+5. Jump: `JumpGroundEvent` for the ground check, then `JumpEvent` PRE, `MoveYawEvent` JUMP for the sprint-jump
+   boost (only when sprinting) and `JumpEvent` POST.
+6. `travel()`: `FluidTravelEvent`, `MoveYawEvent` MOVE for the movement direction, `BlockPhysicsEvent` FRICTION,
+   then `Entity.move`: `PlayerMoveEvent`, `EdgeBackOffEvent`, `BlockCollisionEvent` for each block collided with,
+   `StepHeightEvent` / `StepEvent`, `BlockPhysicsEvent` SPEED_FACTOR. Blocks entered fire `StuckInBlockEvent`.
+7. Later in `Minecraft.tick`, `sendChanges()` fires `MotionEvent` PRE/POST and sends the keys of step 1.
 
 ## Adding a module
 
@@ -182,7 +277,8 @@ automatically. The bundled modules double as examples:
 
 1. Add a mixin class to `src/main/java/dev/cheat/client/mixin/` and list it in `cheat.mixins.json`.
 2. Use `@Inject` (HEAD, RETURN, before an invoke), or MixinExtras (`@ModifyReturnValue`, `@ModifyExpressionValue`,
-   `@WrapOperation`) when a value must change. Cancel with `ci.cancel()`.
+   `@WrapOperation`, `@WrapMethod`) when a value must change. Cancel with `ci.cancel()`. Give the full descriptor when
+   the target method is overloaded.
 3. Post your event from the handler, after checking `Client.isReady()`. Prefix handlers and `@Unique` members with
    `cheat$`.
 4. Reach private members with `@Accessor` / `@Invoker` (see `LocalPlayerAccessor`), not reflection.

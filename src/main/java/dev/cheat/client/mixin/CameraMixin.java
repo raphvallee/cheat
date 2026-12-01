@@ -4,6 +4,7 @@ import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import dev.cheat.client.Client;
+import dev.cheat.client.event.events.AspectRatioEvent;
 import dev.cheat.client.event.events.CameraClipEvent;
 import dev.cheat.client.event.events.CameraSetupEvent;
 import dev.cheat.client.event.events.FovEvent;
@@ -52,6 +53,16 @@ public abstract class CameraMixin {
         if (!Client.isReady()) return original.call(camera, distance);
         CameraClipEvent event = Client.events().post(new CameraClipEvent(distance));
         return event.isClip() ? original.call(camera, event.getDistance()) : event.getDistance();
+    }
+
+    @WrapOperation(method = "update", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/Camera;setupPerspective(FFFFF)V"))
+    private void cheat$onWorldAspect(Camera camera, float zNear, float zFar, float fov, float width, float height,
+                                     Operation<Void> original) {
+        if (Client.isReady() && height > 0) {
+            width = Client.events().post(new AspectRatioEvent(AspectRatioEvent.Target.WORLD, width / height)).getRatio() * height;
+        }
+        original.call(camera, zNear, zFar, fov, width, height);
     }
 
     @ModifyReturnValue(method = "calculateFov", at = @At("RETURN"))
