@@ -13,17 +13,20 @@ public final class Fly extends Module {
     private final ModeSetting mode = mode("Mode", FlyMode.Creative.name, FlyMode.Creative.name, FlyMode.Jetpack.name);
     private final NumberSetting jumpForce = number("Jump Force", 0.17, 0, 0.5, 0.01).visibleIf(() -> mode.is(FlyMode.Jetpack.name));
     private final NumberSetting maxVerticalSpeed = number("Max Speed", 15, 0, 50, 0.5).visibleIf(() -> mode.is(FlyMode.Jetpack.name));
+
     public Fly() {
         super("Fly", "Makes you fly like a bird", Category.MOVEMENT);
     }
 
     @Subscribe
     private void onPlayerTick(PlayerTickEvent event) {
-        assert mc.player != null;
+        if (mc.player == null) return;
         if (mode.is(FlyMode.Creative.name)) {
-            mc.player.getAbilities().flying = true;
+            if (!mc.player.getAbilities().mayfly) {
+                mc.player.getAbilities().flying = true;
+            }
         } else if (mode.is(FlyMode.Jetpack.name)) {
-            if (mc.options.keyJump.isDown()) {
+            if (!mc.player.onGround() && mc.options.keyJump.isDown()) {
                 Vec3 motion = mc.player.getDeltaMovement();
                 double maxPerTick = maxVerticalSpeed.getDouble() / 20.0;
                 double newY = Math.min(motion.y + jumpForce.getDouble(), maxPerTick);
@@ -36,7 +39,7 @@ public final class Fly extends Module {
 
     @Override
     protected void onDisable() {
-        assert mc.player != null;
+        if (mc.player == null) return;
         if (mode.is(FlyMode.Creative.name)) {
             mc.player.getAbilities().flying = false;
         }
