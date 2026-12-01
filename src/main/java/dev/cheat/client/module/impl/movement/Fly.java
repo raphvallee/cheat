@@ -45,6 +45,11 @@ public final class Fly extends Module {
         }
     }
 
+    @Override
+    public String getTag() {
+        return mode.get();
+    }
+
     enum FlyMode {
         Creative("Creative"), Jetpack("JetPack");
 
