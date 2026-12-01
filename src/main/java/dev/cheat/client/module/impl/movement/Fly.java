@@ -23,7 +23,7 @@ public final class Fly extends Module {
         if (mc.player == null) return;
         if (mode.is(FlyMode.Creative.name)) {
             if (!mc.player.getAbilities().mayfly) {
-                mc.player.getAbilities().flying = true;
+                mc.player.getAbilities().mayFly = true;
             }
         } else if (mode.is(FlyMode.Jetpack.name)) {
             if (!mc.player.onGround() && mc.options.keyJump.isDown()) {
@@ -40,7 +40,8 @@ public final class Fly extends Module {
     @Override
     protected void onDisable() {
         if (mc.player == null) return;
-        if (mode.is(FlyMode.Creative.name)) {
+        if (!(mc.player.isCreative() || mc.player.isSpectator())) {
+            mc.player.getAbilities().mayfly = false;
             mc.player.getAbilities().flying = false;
         }
     }
