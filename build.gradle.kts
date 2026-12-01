@@ -55,7 +55,8 @@ tasks.processResources {
 }
 
 val devUsername = providers.gradleProperty("dev_username").getOrElse("Dev")
-// ./gradlew runClient -PquickWorld="New World" joins that singleplayer world (in run/saves) directly.
+// ./gradlew runClient -PquickWorld="New World" joins that singleplayer world (in run/saves) directly,
+// creating it (creative, cheats on) if it does not exist yet. See QuickPlayMixin.
 val quickWorld = providers.gradleProperty("quickWorld").orNull?.takeIf { it.isNotBlank() }
 // ./gradlew runClientOnline -PquickServer=play.example.com:25565 joins that server directly.
 val quickServer = providers.gradleProperty("quickServer").orNull?.takeIf { it.isNotBlank() }

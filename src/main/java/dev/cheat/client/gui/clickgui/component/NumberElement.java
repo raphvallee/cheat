@@ -3,15 +3,18 @@ package dev.cheat.client.gui.clickgui.component;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.cheat.client.gui.clickgui.Theme;
 import dev.cheat.client.module.setting.NumberSetting;
+import dev.cheat.client.util.KeyUtil;
 import dev.cheat.client.util.RenderUtil;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+
+import java.math.BigDecimal;
 
 /**
  * Slider: click or drag to set, right click to reset to default.
  * A {@link NumberSetting#typed() typed} setting is a text field instead: click, type a number, Enter to apply.
  */
 public final class NumberElement extends SettingElement<NumberSetting> {
-    private static final int MAX_INPUT_LENGTH = 8;
+    private static int MAX_INPUT_LENGTH = 4;
 
     private boolean dragging;
     /**
@@ -21,6 +24,15 @@ public final class NumberElement extends SettingElement<NumberSetting> {
 
     public NumberElement(NumberSetting setting) {
         super(setting);
+
+        BigDecimal max = new BigDecimal(setting.getMax()).stripTrailingZeros();
+        BigDecimal step = new BigDecimal(setting.getStep()).stripTrailingZeros();
+
+        int intLength = max.toPlainString().split("\\.")[0].length();
+        int decimalLength = Math.max(0, step.scale());
+        if (decimalLength > 0) decimalLength++;
+
+        MAX_INPUT_LENGTH = intLength + decimalLength;
     }
 
     private static String format(double value) {
@@ -68,8 +80,14 @@ public final class NumberElement extends SettingElement<NumberSetting> {
                 if (input == null) input = "";
                 else commit();
             } else {
-                dragging = true;
-                update(mouseX);
+                // IF clicked on percentage text then type
+//                if () {
+//
+//                } else {
+                    // ELSE do that
+                    dragging = true;
+                    update(mouseX);
+//                }
             }
             return true;
         }
@@ -112,7 +130,12 @@ public final class NumberElement extends SettingElement<NumberSetting> {
                 if (!input.isEmpty()) input = input.substring(0, input.length() - 1);
             }
             default -> {
-                // Other keys arrive as characters through charTyped.
+                boolean digit = key >= InputConstants.KEY_1 && key <= InputConstants.KEY_0;
+                boolean separator = (key == InputConstants.KEY_PERIOD || key == InputConstants.KEY_COMMA) && input.indexOf('.') < 0;
+                boolean minus = key == InputConstants.KEY_MINUS && input.isEmpty() && setting.getMin() < 0;
+                if ((digit || separator || minus) && input.length() < MAX_INPUT_LENGTH) {
+                    input += separator ? '.' : KeyUtil.name(key);
+                }
             }
         }
         return true;
@@ -120,6 +143,7 @@ public final class NumberElement extends SettingElement<NumberSetting> {
 
     @Override
     public boolean charTyped(int codepoint) {
+        // NEVER HITS FROM MY OWN PLAYTESTING
         if (input == null) return false;
         boolean digit = codepoint >= '0' && codepoint <= '9';
         boolean separator = (codepoint == '.' || codepoint == ',') && input.indexOf('.') < 0;
@@ -149,8 +173,7 @@ public final class NumberElement extends SettingElement<NumberSetting> {
     public String getDescription(double mouseX, double mouseY) {
         String description = super.getDescription(mouseX, mouseY);
         if (!setting.isTyped() || !hovered(mouseX, mouseY)) return description;
-        String hint = "Click, type a number (" + format(setting.getMin()) + "-" + format(setting.getMax())
-                + ") and press Enter. Right click to reset.";
+        String hint = "Click, type a number (" + format(setting.getMin()) + "-" + format(setting.getMax()) + ") and press Enter. Right click to reset.";
         return description == null ? hint : description + " " + hint;
     }
 }

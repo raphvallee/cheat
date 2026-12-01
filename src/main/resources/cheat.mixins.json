@@ -27,6 +27,7 @@
     "ParticleEngineMixin",
     "PlayerMixin",
     "ProjectileUtilMixin",
+    "QuickPlayMixin",
     "ScreenEffectRendererMixin",
     "SectionCompilerMixin",
     "WeatherEffectRendererMixin"

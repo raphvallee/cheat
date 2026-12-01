@@ -11,6 +11,7 @@ import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
+import org.jspecify.annotations.NonNull;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -81,8 +82,7 @@ public final class ClickGuiScreen extends Screen {
         layoutScale = scale();
         int vw = virtualWidth();
         int vh = virtualHeight();
-        boolean outside = panels.stream().anyMatch(p -> p.savedX() < 0 || p.savedY() < 0
-                || p.savedX() + Theme.PANEL_WIDTH > vw || p.savedY() + Theme.HEADER_HEIGHT > vh);
+        boolean outside = panels.stream().anyMatch(p -> p.savedX() < 0 || p.savedY() < 0 || p.savedX() + Theme.PANEL_WIDTH > vw || p.savedY() + Theme.HEADER_HEIGHT > vh);
         if (!outside) {
             panels.forEach(Panel::clearPlacement);
             return;
@@ -92,7 +92,7 @@ public final class ClickGuiScreen extends Screen {
         int rowStep = Theme.HEADER_HEIGHT + Theme.MODULE_HEIGHT * 3 + 10;
         if (rows > 1) {
             int available = (vh - MARGIN - Theme.HEADER_HEIGHT) / (rows - 1);
-            rowStep = Math.max(Theme.HEADER_HEIGHT + 2, Math.min(rowStep, available));
+            rowStep = Math.clamp(available, Theme.HEADER_HEIGHT + 2, rowStep);
         }
         for (int i = 0; i < panels.size(); i++) {
             int x = MARGIN + (i % columns) * (Theme.PANEL_WIDTH + MARGIN);
@@ -167,7 +167,7 @@ public final class ClickGuiScreen extends Screen {
     }
 
     @Override
-    public boolean mouseReleased(MouseButtonEvent event) {
+    public boolean mouseReleased(@NonNull MouseButtonEvent event) {
         for (Panel panel : panels) panel.mouseReleased(toVirtual(event.x()), toVirtual(event.y()), event.button());
         return super.mouseReleased(event);
     }
@@ -194,7 +194,7 @@ public final class ClickGuiScreen extends Screen {
     }
 
     @Override
-    public boolean keyPressed(KeyEvent event) {
+    public boolean keyPressed(@NonNull KeyEvent event) {
         // While a bind row waits for a key, every key (including Escape) goes to it.
         for (Panel panel : panels) {
             if (panel.isListening()) {
@@ -206,7 +206,7 @@ public final class ClickGuiScreen extends Screen {
     }
 
     @Override
-    public boolean charTyped(CharacterEvent event) {
+    public boolean charTyped(@NonNull CharacterEvent event) {
         for (Panel panel : panels) {
             if (panel.isListening()) return panel.charTyped(event.codepoint());
         }
