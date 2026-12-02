@@ -1,0 +1,81 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**.md"
+      - "assets/**"
+      - ".gitignore"
+  pull_request:
+    paths-ignore:
+      - "**.md"
+      - "assets/**"
+      - ".gitignore"
+  workflow_dispatch:
+
+# Cancel superseded runs on the same PR or branch.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # Without the key, configuration cache entries cannot be reused across runs.
+      HAS_CC_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY != '' }}
+      # Only runs on main write caches. Every other run (PRs included) only
+      # restores them, which keeps the 10 GB repo cache for main's entries.
+      CACHE_WRITE: ${{ github.ref == 'refs/heads/main' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # The Gradle JVM must be 25 (Loom requires it), which also satisfies the
+      # toolchain in build.gradle.kts, so no toolchain download happens.
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+
+      # Caches the Gradle User Home (wrapper, dependencies, Loom's Minecraft
+      # jars, local build cache). Also validates the Gradle wrapper.
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: ${{ env.CACHE_WRITE != 'true' }}
+          # Fixed key so the configuration cache written by one run can be
+          # decrypted by the next. Generate with `openssl rand -base64 16`.
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+
+      # setup-gradle does not persist the configuration cache, so cache it here.
+      # It skips Loom's project configuration on warm runs. buildSrc outputs
+      # are cached too: a rebuilt buildSrc jar invalidates the entry.
+      - name: Restore configuration cache
+        if: env.HAS_CC_KEY == 'true'
+        uses: actions/cache/restore@v5
+        with:
+          path: |
+            .gradle/configuration-cache
+            buildSrc/build
+            buildSrc/.gradle
+          key: gradle-cc-${{ hashFiles('**/*.gradle.kts', '**/gradle.properties', 'gradle/wrapper/gradle-wrapper.properties', 'buildSrc/src/**') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: gradle-cc-${{ hashFiles('**/*.gradle.kts', '**/gradle.properties', 'gradle/wrapper/gradle-wrapper.properties', 'buildSrc/src/**') }}-
+
+      - name: Build
+        run: ./gradlew build --configuration-cache
+
+      - name: Save configuration cache
+        if: always() && env.HAS_CC_KEY == 'true' && env.CACHE_WRITE == 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: |
+            .gradle/configuration-cache
+            buildSrc/build
+            buildSrc/.gradle
+          key: gradle-cc-${{ hashFiles('**/*.gradle.kts', '**/gradle.properties', 'gradle/wrapper/gradle-wrapper.properties', 'buildSrc/src/**') }}-${{ github.run_id }}-${{ github.run_attempt }}

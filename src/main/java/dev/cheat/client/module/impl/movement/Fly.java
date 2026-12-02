@@ -23,7 +23,7 @@ public final class Fly extends Module {
         if (mc.player == null) return;
         if (mode.is(FlyMode.Creative.name)) {
             if (!mc.player.getAbilities().mayfly) {
-                mc.player.getAbilities().mayFly = true;
+                mc.player.getAbilities().mayfly = true;
             }
         } else if (mode.is(FlyMode.Jetpack.name)) {
             if (!mc.player.onGround() && mc.options.keyJump.isDown()) {
