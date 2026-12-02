@@ -29,6 +29,9 @@ jobs:
     env:
       # Without the key, configuration cache entries cannot be reused across runs.
       HAS_CC_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY != '' }}
+      # Only runs on main write caches. Every other run (PRs included) only
+      # restores them, which keeps the 10 GB repo cache for main's entries.
+      CACHE_WRITE: ${{ github.ref == 'refs/heads/main' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -42,10 +45,10 @@ jobs:
           java-version: 25
 
       # Caches the Gradle User Home (wrapper, dependencies, Loom's Minecraft
-      # jars, local build cache). Only runs on main write to the cache, PRs
-      # restore from it read-only. Also validates the Gradle wrapper.
+      # jars, local build cache). Also validates the Gradle wrapper.
       - uses: gradle/actions/setup-gradle@v6
         with:
+          cache-read-only: ${{ env.CACHE_WRITE != 'true' }}
           # Fixed key so the configuration cache written by one run can be
           # decrypted by the next. Generate with `openssl rand -base64 16`.
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
@@ -67,9 +70,8 @@ jobs:
       - name: Build
         run: ./gradlew build --configuration-cache
 
-      # Only main writes, like the Gradle User Home cache. PRs reuse main's entry.
       - name: Save configuration cache
-        if: always() && env.HAS_CC_KEY == 'true' && github.ref == 'refs/heads/main'
+        if: always() && env.HAS_CC_KEY == 'true' && env.CACHE_WRITE == 'true'
         uses: actions/cache/save@v5
         with:
           path: |
